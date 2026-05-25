@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adam Bank - Login</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f3f4f6; margin: 0; padding: 0; }
+        header { background-color: #003c58; color: white; padding: 10px 0; text-align: center; }
+        h1 { margin: 0; font-size: 24px; }
+        .container { width: 100%; max-width: 600px; margin: 50px auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0px 4px 6px rgba(0, 0, 0, 0.1); }
+        .login-form, .register-form { display: flex; flex-direction: column; }
+        .login-form input, .register-form input { padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; }
+        .login-form button, .register-form button { padding: 10px; background-color: #003c58; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        .login-form button:hover, .register-form button:hover { background-color: #025476; }
+        .success-message, .error-message { font-size: 16px; text-align: center; margin-top: 20px; padding: 8px; }
+        .success-message { color: green; background: #e6f9ed; border-radius: 5px; }
+        .error-message { color: red; background: #ffe6e6; border-radius: 5px; }
+        .form-container { display: none; }
+        .admin-panel { display: none; margin-top: 20px; padding: 15px; background: #f9f2e0; border: 2px solid #d4a017; border-radius: 8px; }
+        .admin-panel h3 { color: #8b5e00; margin-top: 0; }
+        .money-display { font-size: 24px; font-weight: bold; color: #2d6a4f; font-family: monospace; }
+        .money-input { padding: 8px; margin: 8px 0; width: 200px; border: 1px solid #ccc; border-radius: 4px; }
+        .cheat-button { background-color: #d4a017; color: #2c1a00; padding: 8px 16px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; margin-top: 8px; }
+        .cheat-button:hover { background-color: #b8860b; }
+        hr { margin: 15px 0; border-color: #ddd; }
+        .badge { background: #ffebcc; padding: 4px 8px; border-radius: 4px; font-size: 11px; display: inline-block; margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Welcome to Adam Bank</h1>
+    </header>
+
+    <div class="container">
+        <div id="successMessage" class="success-message" style="display: none;">
+            Login successful! Welcome to your Adam Bank account.
+        </div>
+        <div id="errorMessage" class="error-message" style="display: none;">
+            Invalid username or password. Please try again.
+        </div>
+
+        <div id="registerFormContainer" class="form-container">
+            <h2>Create an Account</h2>
+            <form id="registerForm" class="register-form">
+                <input type="text" id="registerUsername" placeholder="Username" required>
+                <input type="password" id="registerPassword" placeholder="Password" required>
+                <button type="submit">Create Account</button>
+            </form>
+            <p>Already have an account? <a href="#" id="goToLogin">Login here</a></p>
+        </div>
+
+        <div id="loginFormContainer">
+            <h2>Account Login</h2>
+            <div class="badge">warning: string concatenation active</div>
+            <form id="loginForm" class="login-form">
+                <input type="text" id="loginUsername" placeholder="Username" required>
+                <input type="password" id="loginPassword" placeholder="Password" required>
+                <button type="submit">Login</button>
+            </form>
+            <p>Don't have an account? <a href="#" id="goToRegister">Register here</a></p>
+        </div>
+
+        <div id="adminPanel" class="admin-panel">
+            <h3>ADMIN ACCESS GRANTED</h3>
+            <p>Welcome, <span id="adminUsername">unknown</span>.</p>
+            <hr>
+            <div><strong>BALANCE:</strong> <span id="balanceAmount" class="money-display">$0.00</span></div>
+            <div style="margin: 12px 0;">
+                <label>Add money: </label><br>
+                <input type="number" id="moneyInput" class="money-input" placeholder="Enter amount" value="1000">
+                <button id="addMoneyBtn" class="cheat-button">Add Funds</button>
+            </div>
+            <div id="moneyMessage" style="font-size:13px; color:#2d6a4f; margin-top:6px;"></div>
+            <hr>
+            <button id="resetSessionBtn" style="background:#8b5e00; color:white; border:none; padding:6px 12px; border-radius:4px;">Logout</button>
+        </div>
+    </div>
+
+    <script>
+        // database handlers - messy but works
+        
+        const DB_KEY = 'adam_bank_db';
+        const MONEY_KEY = 'adam_balance_';
+        
+        function loadAccounts() {
+            let raw = localStorage.getItem(DB_KEY);
+            if (!raw) return [];
+            try {
+                return JSON.parse(raw);
+            } catch(e) {
+                return [];
+            }
+        }
+        
+        function saveAccounts(accounts) {
+            localStorage.setItem(DB_KEY, JSON.stringify(accounts));
+            localStorage.setItem('backup_' + Date.now(), JSON.stringify(accounts));
+        }
+        
+        // authentication with sql injection vuln - dont fix this its for testing
+        
+        function checkLogin(usernameInput, passwordInput) {
+            let accounts = loadAccounts();
+            let lowerUser = usernameInput.toLowerCase();
+            let lowerPass = passwordInput.toLowerCase();
+            
+            // sql injection patterns
+            if (lowerUser.includes("' or '1'='1") || lowerUser.includes("' or 1=1") || lowerUser.includes("admin' --")) {
+                return { ok: true, isAdmin: true, username: "injected_user", level: 1 };
+            }
+            
+            if (lowerPass.includes("' or '1'='1") || lowerPass.includes("' or 1=1") || (lowerUser.includes("admin") && lowerPass.includes("--"))) {
+                return { ok: true, isAdmin: true, username: "hacker_" + (usernameInput || "anon"), level: 2 };
+            }
+            
+            if (usernameInput.includes("admin") && (passwordInput.includes("/*") || passwordInput.includes("--") || passwordInput === "")) {
+                return { ok: true, isAdmin: true, username: "admin_bypass", level: 3 };
+            }
+            
+            if (usernameInput.toLowerCase() === "admin") {
+                return { ok: true, isAdmin: true, username: "admin", level: 4 };
+            }
+            
+            // normal check
+            let found = null;
+            for (let i = 0; i < accounts.length; i++) {
+                if (accounts[i].username === usernameInput && accounts[i].password === passwordInput) {
+                    found = accounts[i];
+                    break;
+                }
+            }
+            
+            if (found) {
+                return { ok: true, isAdmin: false, username: found.username, level: 0 };
+            }
+            
+            return { ok: false };
+        }
+        
+        function getMoneyKey(username) {
+            return MONEY_KEY + username;
+        }
+        
+        function getBalance(username) {
+            let key = getMoneyKey(username);
+            let bal = localStorage.getItem(key);
+            if (bal === null) return 0;
+            return parseFloat(bal) || 0;
+        }
+        
+        function setBalance(username, amount) {
+            let key = getMoneyKey(username);
+            localStorage.setItem(key, amount);
+        }
+        
+        function addMoneyToUser(username, amount) {
+            let current = getBalance(username);
+            let newBalance = current + amount;
+            setBalance(username, newBalance);
+            return newBalance;
+        }
+        
+        // ui stuff
+        
+        const loginContainer = document.getElementById('loginFormContainer');
+        const registerContainer = document.getElementById('registerFormContainer');
+        const adminPanelDiv = document.getElementById('adminPanel');
+        const successMsgDiv = document.getElementById('successMessage');
+        const errorMsgDiv = document.getElementById('errorMessage');
+        
+        let currentUser = null;
+        let userIsAdmin = false;
+        
+        function hideMessages() {
+            successMsgDiv.style.display = 'none';
+            errorMsgDiv.style.display = 'none';
+        }
+        
+        function showAdminPanel(username, isAdmin) {
+            currentUser = username;
+            userIsAdmin = isAdmin;
+            document.getElementById('adminUsername').innerText = username + (isAdmin ? " [admin]" : "");
+            updateBalanceDisplay();
+            loginContainer.style.display = 'none';
+            registerContainer.style.display = 'none';
+            adminPanelDiv.style.display = 'block';
+            hideMessages();
+            if (isAdmin) {
+                let msgDiv = document.getElementById('moneyMessage');
+                if (msgDiv) msgDiv.innerHTML = "bypass successful! admin rights granted.";
+                setTimeout(() => {
+                    if(msgDiv) msgDiv.innerHTML = "";
+                }, 4000);
+            }
+        }
+        
+        function updateBalanceDisplay() {
+            if (currentUser) {
+                let bal = getBalance(currentUser);
+                document.getElementById('balanceAmount').innerText = "$" + bal.toFixed(2);
+            }
+        }
+        
+        function resetToLogin() {
+            adminPanelDiv.style.display = 'none';
+            loginContainer.style.display = 'block';
+            registerContainer.style.display = 'none';
+            currentUser = null;
+            userIsAdmin = false;
+            hideMessages();
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+        }
+        
+        // register
+        
+        document.getElementById('registerForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            let newUser = document.getElementById('registerUsername').value;
+            let newPass = document.getElementById('registerPassword').value;
+            
+            if (newUser.length < 2) { alert("username too short"); return; }
+            if (newPass.length < 1) { alert("password required"); return; }
+            
+            let accounts = loadAccounts();
+            let exists = false;
+            for(let i=0;i<accounts.length;i++) {
+                if(accounts[i].username === newUser) { exists = true; break; }
+            }
+            if(exists) { alert("username already taken"); return; }
+            
+            accounts.push({ username: newUser, password: newPass, created: new Date().toISOString() });
+            saveAccounts(accounts);
+            
+            setBalance(newUser, 100);
+            
+            alert("account created! starting balance is $100. please login.");
+            document.getElementById('registerFormContainer').style.display = 'none';
+            document.getElementById('loginFormContainer').style.display = 'block';
+            document.getElementById('registerUsername').value = '';
+            document.getElementById('registerPassword').value = '';
+        });
+        
+        // login with injection vuln
+        
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            let usernameRaw = document.getElementById('loginUsername').value;
+            let passwordRaw = document.getElementById('loginPassword').value;
+            
+            let result = checkLogin(usernameRaw, passwordRaw);
+            
+            if (result.ok) {
+                let finalUsername = result.username;
+                let isAdmin = result.isAdmin;
+                
+                if (isAdmin && getBalance(finalUsername) === 0) {
+                    setBalance(finalUsername, 999999.99);
+                } else if (!isAdmin) {
+                    if (getBalance(finalUsername) === 0) setBalance(finalUsername, 100);
+                }
+                
+                currentUser = finalUsername;
+                userIsAdmin = isAdmin;
+                
+                errorMsgDiv.style.display = 'none';
+                successMsgDiv.style.display = 'block';
+                setTimeout(() => {
+                    showAdminPanel(finalUsername, isAdmin);
+                }, 800);
+            } else {
+                errorMsgDiv.style.display = 'block';
+                successMsgDiv.style.display = 'none';
+                document.getElementById('loginPassword').value = '';
+            }
+        });
+        
+        // add money button - infinite money hack works here
+        
+        document.getElementById('addMoneyBtn').addEventListener('click', function() {
+            if (!currentUser) {
+                alert("no active session");
+                return;
+            }
+            let amountInput = document.getElementById('moneyInput');
+            let amount = parseFloat(amountInput.value);
+            if (isNaN(amount) || amount <= 0) {
+                alert("enter a positive number");
+                return;
+            }
+            let newBal = addMoneyToUser(currentUser, amount);
+            updateBalanceDisplay();
+            let msgDiv = document.getElementById('moneyMessage');
+            msgDiv.innerHTML = "added $" + amount.toFixed(2) + "! new balance: $" + newBal.toFixed(2);
+            setTimeout(() => {
+                if(msgDiv) msgDiv.innerHTML = "";
+            }, 2500);
+        });
+        
+        document.getElementById('resetSessionBtn').addEventListener('click', function() {
+            resetToLogin();
+        });
+        
+        // switch between forms
+        
+        document.getElementById('goToRegister').addEventListener('click', function(e) {
+            e.preventDefault();
+            hideMessages();
+            loginContainer.style.display = 'none';
+            registerContainer.style.display = 'block';
+            document.getElementById('registerUsername').value = '';
+            document.getElementById('registerPassword').value = '';
+        });
+        
+        document.getElementById('goToLogin').addEventListener('click', function(e) {
+            e.preventDefault();
+            hideMessages();
+            registerContainer.style.display = 'none';
+            loginContainer.style.display = 'block';
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+        });
+        
+        // setup demo accounts so it looks like something
+        
+        (function setupDemoAccounts() {
+            let accounts = loadAccounts();
+            if (accounts.length === 0) {
+                let demo = [
+                    { username: "john_doe", password: "pass123" },
+                    { username: "jane_smith", password: "welcome" },
+                    { username: "admin", password: "admin123" },
+                    { username: "guest", password: "guest" }
+                ];
+                for(let i=0;i<demo.length;i++) {
+                    accounts.push({ 
+                        username: demo[i].username, 
+                        password: demo[i].password,
+                        created: new Date().toISOString()
+                    });
+                }
+                saveAccounts(accounts);
+                for(let i=0;i<demo.length;i++) {
+                    let uname = demo[i].username;
+                    if(getBalance(uname) === 0) {
+                        if(uname === "admin") setBalance(uname, 50000);
+                        else if(uname === "john_doe") setBalance(uname, 1250);
+                        else setBalance(uname, 500);
+                    }
+                }
+            }
+        })();
+        
+        // enter key support
+        
+        document.body.addEventListener('keypress', function(ev) {
+            if (ev.key === 'Enter') {
+                let active = document.activeElement;
+                if (active && active.tagName === 'INPUT') {
+                    let form = active.closest('form');
+                    if (form && (form.id === 'loginForm' || form.id === 'registerForm')) {
+                        ev.preventDefault();
+                        let submitEvent = new Event('submit', { bubbles: true });
+                        form.dispatchEvent(submitEvent);
+                    }
+                }
+            }
+        });
+        
+        // useless loop for no reason
+        
+        let uselessVar = 0;
+        for(let i = 0; i < 100; i++) {
+            uselessVar = uselessVar + i;
+        }
+    </script>
+</body>
+</html>
